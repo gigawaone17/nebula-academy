@@ -1,0 +1,15 @@
+# Logs
+browser_console.log
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.vscode/
+.idea/
+
+# Node (jika pernah install)
+node_modules/

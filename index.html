@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nebula Academy - VR Classroom Experience</title>
+  <!-- FontAwesome for Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- A-Frame VR Library (Official CDN) -->
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  
+  <!-- Custom Styling -->
+  <link rel="stylesheet" href="src/style.css">
+  
+  <!-- Custom A-Frame Components -->
+  <script src="src/classroom.js"></script>
+</head>
+<body>
+
+  <!-- 1. Start Experience Overlay -->
+  <div id="start-screen">
+    <h1 class="start-title">Nebula Academy</h1>
+    <p class="start-desc">
+      Selamat datang di simulasi ruang kuliah Virtual Reality interaktif.<br>
+      Belajar bersama <strong>Profesor Nova</strong> secara langsung dari browser atau headset VR Anda.
+    </p>
+    <button class="start-btn" id="start-btn">
+      <i class="fas fa-play"></i> Mulai Belajar
+    </button>
+  </div>
+
+  <!-- 2. Screen HUD & 2D Overlay Interface -->
+  <div id="ui-container">
+    
+    <!-- Top HUD Bar -->
+    <div class="top-bar">
+      <div class="hud-panel">
+        <span class="logo-text">Nebula Academy</span>
+        <span class="topic-badge" id="active-topic-badge">Belum Memilih Topik</span>
+      </div>
+      
+      <div class="hud-panel stats-container">
+        <div class="stat-item">
+          <span class="stat-label">Materi</span>
+          <span class="stat-value" id="topic-val">-</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Skor Kuis</span>
+          <span class="stat-value" id="score-val">0 / 0</span>
+        </div>
+      </div>
+      
+      <button class="sound-toggle" id="sound-toggle" title="Toggle Sound">
+        <i class="fas fa-volume-up"></i>
+      </button>
+    </div>
+
+    <!-- FPS Reticle Crosshair (Desktop Indicator) -->
+    <div class="reticle-indicator" id="reticle"></div>
+
+    <!-- Interaction Hover Prompt -->
+    <div class="interaction-prompt" id="interaction-prompt">
+      <span class="key-badge">E</span> Klik untuk Berbicara
+    </div>
+
+    <!-- Glassmorphic Dialogue Overlay -->
+    <div class="dialogue-overlay" id="dialogue-overlay">
+      <div class="dialogue-header">
+        <div class="lecturer-info">
+          <div class="lecturer-avatar">
+            <i class="fas fa-robot"></i>
+          </div>
+          <div>
+            <div class="lecturer-name">Prof. Nova</div>
+            <div class="lecturer-status">
+              <span class="status-dot"></span> Online - Dosen AI
+            </div>
+          </div>
+        </div>
+        <button class="close-btn" id="close-btn" title="Close Panel">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+
+      <!-- Dialogue text body -->
+      <div class="dialogue-body" id="dialogue-text">
+        Silakan klik pada robot guru di depan Anda untuk mulai berbicara.
+      </div>
+
+      <!-- Form for typing answers -->
+      <form class="input-form" id="input-form" style="display: none;">
+        <input type="text" 
+               id="text-input" 
+               class="text-input" 
+               placeholder="Ketik jawaban Anda di sini..." 
+               autocomplete="off"
+               maxlength="50">
+        <button type="submit" class="submit-btn" id="submit-btn">
+          Kirim <i class="fas fa-paper-plane"></i>
+        </button>
+      </form>
+
+      <!-- Topic choices or navigation buttons container -->
+      <div class="choices-container" id="choices-container" style="display: none;">
+      </div>
+      
+      <div class="vr-hint">Jendela ini terhubung dengan keyboard Anda di kehidupan nyata. Ketik jawaban Anda secara langsung.</div>
+    </div>
+    
+    <!-- Sit Mode Indicator Overlay -->
+    <div class="sit-overlay" id="sit-overlay">
+      <div class="sit-toast">
+        <i class="fas fa-chair"></i> Sedang duduk. Tekan <span class="key-badge">SPACE</span> untuk berdiri kembali.
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. A-Frame 3D Scene -->
+  <div id="scene-container">
+    <a-scene embedded
+             renderer="colorManagement: true; antialias: true"
+             loading-screen="enabled: false"
+             cursor="rayOrigin: mouse"
+             raycaster="objects: .clickable">
+
+      <!-- ========== LIGHTING ========== -->
+      <a-light type="ambient" color="#5c65a0" intensity="0.8"></a-light>
+      <a-light type="directional" color="#dbe6ff" intensity="0.8" position="3 8 2" target="#teacher"></a-light>
+      <a-light type="point" color="#bd00ff" intensity="1.8" distance="25" position="0 5.5 -2" neon-flicker></a-light>
+      <a-light type="point" color="#00f3ff" intensity="2.2" distance="15" position="0 4.2 -4.5" neon-flicker></a-light>
+      <a-light type="point" color="#39ff14" intensity="0.75" distance="6" position="0 1.5 -3.8"></a-light>
+      <a-light type="point" color="#3a3880" intensity="1.2" distance="25" position="0 3 4"></a-light>
+
+      <!-- ========== SKY ========== -->
+      <a-sky color="#02010c"></a-sky>
+
+      <!-- ========== FLOOR ========== -->
+      <a-plane position="0 0 -2" rotation="-90 0 0" width="20" height="16"
+               color="#12132a" roughness="0.4" metalness="0.85"></a-plane>
+      
+      <!-- Glowing grid lines on floor -->
+      <a-box position="0 0.005 0" width="20" height="0.01" depth="0.02" 
+             material="shader: flat; color: #00f3ff; opacity: 0.35; transparent: true"></a-box>
+      <a-box position="0 0.005 -2" width="20" height="0.01" depth="0.02"
+             material="shader: flat; color: #00f3ff; opacity: 0.35; transparent: true"></a-box>
+      <a-box position="0 0.005 -4" width="20" height="0.01" depth="0.02"
+             material="shader: flat; color: #00f3ff; opacity: 0.35; transparent: true"></a-box>
+      <a-box position="0 0.005 -6" width="20" height="0.01" depth="0.02"
+             material="shader: flat; color: #00f3ff; opacity: 0.35; transparent: true"></a-box>
+      <a-box position="0 0.005 -8" width="20" height="0.01" depth="0.02"
+             material="shader: flat; color: #00f3ff; opacity: 0.35; transparent: true"></a-box>
+      <a-box position="0 0.005 2" width="20" height="0.01" depth="0.02"
+             material="shader: flat; color: #00f3ff; opacity: 0.35; transparent: true"></a-box>
+      <!-- Vertical lines -->
+      <a-box position="-4 0.005 -2" width="0.02" height="0.01" depth="16"
+             material="shader: flat; color: #00f3ff; opacity: 0.35; transparent: true"></a-box>
+      <a-box position="-2 0.005 -2" width="0.02" height="0.01" depth="16"
+             material="shader: flat; color: #00f3ff; opacity: 0.35; transparent: true"></a-box>
+      <a-box position="0 0.005 -2" width="0.02" height="0.01" depth="16"
+             material="shader: flat; color: #00f3ff; opacity: 0.35; transparent: true"></a-box>
+      <a-box position="2 0.005 -2" width="0.02" height="0.01" depth="16"
+             material="shader: flat; color: #00f3ff; opacity: 0.35; transparent: true"></a-box>
+      <a-box position="4 0.005 -2" width="0.02" height="0.01" depth="16"
+             material="shader: flat; color: #00f3ff; opacity: 0.35; transparent: true"></a-box>
+
+      <!-- ========== WALLS ========== -->
+      <!-- Front Wall (behind blackboard) -->
+      <a-plane position="0 3 -8" width="20" height="6"
+               color="#1e1f3b" metalness="0.9" roughness="0.4"></a-plane>
+      
+      <!-- Left Wall -->
+      <a-plane position="-10 3 -2" rotation="0 90 0" width="16" height="6"
+               color="#1e1f3b" metalness="0.9" roughness="0.4"></a-plane>
+      <!-- Left wall neon strips -->
+      <a-box position="-9.95 3.2 -2" rotation="0 90 0" width="16" height="0.05" depth="0.05"
+             material="shader: flat; color: #bd00ff; opacity: 0.8; transparent: true"></a-box>
+      <a-box position="-9.95 1.6 -2" rotation="0 90 0" width="16" height="0.05" depth="0.05"
+             material="shader: flat; color: #00f3ff; opacity: 0.8; transparent: true"></a-box>
+
+      <!-- Right Wall -->
+      <a-plane position="10 3 -2" rotation="0 -90 0" width="16" height="6"
+               color="#1e1f3b" metalness="0.9" roughness="0.4"></a-plane>
+      <!-- Right wall neon strips -->
+      <a-box position="9.95 3.2 -2" rotation="0 -90 0" width="16" height="0.05" depth="0.05"
+             material="shader: flat; color: #00f3ff; opacity: 0.8; transparent: true"></a-box>
+      <a-box position="9.95 1.6 -2" rotation="0 -90 0" width="16" height="0.05" depth="0.05"
+             material="shader: flat; color: #bd00ff; opacity: 0.8; transparent: true"></a-box>
+
+      <!-- Back Wall -->
+      <a-plane position="0 3 6" rotation="0 180 0" width="20" height="6"
+               color="#181a33" metalness="0.95"></a-plane>
+
+      <!-- ========== CEILING STRUCTURE ========== -->
+      <a-plane position="0 6 -2" rotation="90 0 0" width="20" height="16"
+               color="#181a33" roughness="0.9"></a-plane>
+      <!-- Ceiling Neon Tubes -->
+      <a-cylinder position="-3 5.8 -2" rotation="90 0 0" radius="0.03" height="15"
+                  material="shader: flat; color: #00f3ff; opacity: 0.9; transparent: true"></a-cylinder>
+      <a-cylinder position="3 5.8 -2" rotation="90 0 0" radius="0.03" height="15"
+                  material="shader: flat; color: #bd00ff; opacity: 0.9; transparent: true"></a-cylinder>
+
+      <!-- ========== CLASSROOM WINDOWS ========== -->
+      <!-- Left Window 1 -->
+      <a-entity position="-9.92 2.5 -4" rotation="0 90 0">
+        <a-box position="0 0 -0.05" width="3" height="2" depth="0.08" color="#12132b" metalness="0.8"></a-box>
+        <a-plane position="0 0 0.01" width="2.8" height="1.8" material="shader: flat; color: #00f3ff; opacity: 0.15; transparent: true"></a-plane>
+        <a-box position="0 0 0.02" width="0.03" height="1.8" depth="0.015" material="shader: flat; color: #00f3ff"></a-box>
+        <a-box position="0 0 0.02" width="2.8" height="0.03" depth="0.015" material="shader: flat; color: #00f3ff"></a-box>
+      </a-entity>
+      <!-- Left Window 2 -->
+      <a-entity position="-9.92 2.5 1" rotation="0 90 0">
+        <a-box position="0 0 -0.05" width="3" height="2" depth="0.08" color="#12132b" metalness="0.8"></a-box>
+        <a-plane position="0 0 0.01" width="2.8" height="1.8" material="shader: flat; color: #00f3ff; opacity: 0.15; transparent: true"></a-plane>
+        <a-box position="0 0 0.02" width="0.03" height="1.8" depth="0.015" material="shader: flat; color: #00f3ff"></a-box>
+        <a-box position="0 0 0.02" width="2.8" height="0.03" depth="0.015" material="shader: flat; color: #00f3ff"></a-box>
+      </a-entity>
+
+      <!-- Right Window 1 -->
+      <a-entity position="9.92 2.5 -4" rotation="0 -90 0">
+        <a-box position="0 0 -0.05" width="3" height="2" depth="0.08" color="#12132b" metalness="0.8"></a-box>
+        <a-plane position="0 0 0.01" width="2.8" height="1.8" material="shader: flat; color: #bd00ff; opacity: 0.15; transparent: true"></a-plane>
+        <a-box position="0 0 0.02" width="0.03" height="1.8" depth="0.015" material="shader: flat; color: #bd00ff"></a-box>
+        <a-box position="0 0 0.02" width="2.8" height="0.03" depth="0.015" material="shader: flat; color: #bd00ff"></a-box>
+      </a-entity>
+      <!-- Right Window 2 -->
+      <a-entity position="9.92 2.5 1" rotation="0 -90 0">
+        <a-box position="0 0 -0.05" width="3" height="2" depth="0.08" color="#12132b" metalness="0.8"></a-box>
+        <a-plane position="0 0 0.01" width="2.8" height="1.8" material="shader: flat; color: #bd00ff; opacity: 0.15; transparent: true"></a-plane>
+        <a-box position="0 0 0.02" width="0.03" height="1.8" depth="0.015" material="shader: flat; color: #bd00ff"></a-box>
+        <a-box position="0 0 0.02" width="2.8" height="0.03" depth="0.015" material="shader: flat; color: #bd00ff"></a-box>
+      </a-entity>
+
+      <!-- ========== CLASSROOM DOOR ========== -->
+      <a-entity position="-7.5 0 5.9" rotation="0 0 0">
+        <!-- Door frame -->
+        <a-box position="0 1.5 0.02" width="1.6" height="3.0" depth="0.08" color="#1c1a35"></a-box>
+        <!-- Wooden panel -->
+        <a-box position="0 1.45 0.03" width="1.42" height="2.88" depth="0.05" color="#2d2222" roughness="0.8"></a-box>
+        <!-- Metallic handle -->
+        <a-cylinder position="0.5 1.3 0.08" rotation="90 0 0" radius="0.018" height="0.08" color="#ffc107" metalness="0.9"></a-cylinder>
+        <a-sphere position="0.5 1.3 0.12" radius="0.03" color="#ffc107" metalness="0.9"></a-sphere>
+      </a-entity>
+
+      <!-- ========== CABINETS & DECORATIONS ========== -->
+      <!-- Left corner Bookshelf -->
+      <a-entity position="-8.2 0 3.5" rotation="0 90 0">
+        <a-box position="0 1.25 0" width="1.2" height="2.5" depth="0.5" color="#0c0d1e" metalness="0.6" roughness="0.3"></a-box>
+        <a-box position="0 0.6 0.25" width="1.16" height="0.03" depth="0.02" material="shader: flat; color: #00f3ff; opacity: 0.8; transparent: true"></a-box>
+        <a-box position="0 1.2 0.25" width="1.16" height="0.03" depth="0.02" material="shader: flat; color: #00f3ff; opacity: 0.8; transparent: true"></a-box>
+        <a-box position="0 1.8 0.25" width="1.16" height="0.03" depth="0.02" material="shader: flat; color: #00f3ff; opacity: 0.8; transparent: true"></a-box>
+        <!-- Virtual books (simple colored boxes) -->
+        <a-box position="-0.4 1.4 0.1" width="0.1" height="0.3" depth="0.25" color="#bd00ff"></a-box>
+        <a-box position="-0.25 1.45 0.1" width="0.08" height="0.35" depth="0.25" color="#00f3ff"></a-box>
+        <a-box position="0.1 0.8 0.1" width="0.12" height="0.32" depth="0.25" color="#39ff14"></a-box>
+        <a-box position="0.25 0.78 0.1" rotation="0 0 12" width="0.08" height="0.3" depth="0.25" color="#ffc107"></a-box>
+        <a-box position="-0.1 2.0 0.1" width="0.14" height="0.3" depth="0.25" color="#ff007f"></a-box>
+      </a-entity>
+
+      <!-- Right corner Bookshelf -->
+      <a-entity position="8.2 0 3.5" rotation="0 -90 0">
+        <a-box position="0 1.25 0" width="1.2" height="2.5" depth="0.5" color="#0c0d1e" metalness="0.6" roughness="0.3"></a-box>
+        <a-box position="0 0.6 0.25" width="1.16" height="0.03" depth="0.02" material="shader: flat; color: #bd00ff; opacity: 0.8; transparent: true"></a-box>
+        <a-box position="0 1.2 0.25" width="1.16" height="0.03" depth="0.02" material="shader: flat; color: #bd00ff; opacity: 0.8; transparent: true"></a-box>
+        <a-box position="0 1.8 0.25" width="1.16" height="0.03" depth="0.02" material="shader: flat; color: #bd00ff; opacity: 0.8; transparent: true"></a-box>
+        <!-- Books -->
+        <a-box position="-0.3 0.8 0.1" width="0.12" height="0.35" depth="0.25" color="#00f3ff"></a-box>
+        <a-box position="0.05 1.4 0.1" width="0.1" height="0.32" depth="0.25" color="#bd00ff"></a-box>
+        <a-box position="0.2 1.38 0.1" rotation="0 0 -15" width="0.08" height="0.35" depth="0.25" color="#39ff14"></a-box>
+      </a-entity>
+
+      <!-- Futuristic Trash Can next to Bookshelf -->
+      <a-entity position="-6.5 0 5.2">
+        <a-cylinder radius="0.18" height="0.55" color="#12132b" metalness="0.8" roughness="0.4"></a-cylinder>
+        <a-torus position="0 0.27 0" rotation="90 0 0" radius="0.19" radius-tubular="0.012" material="shader: flat; color: #00f3ff; opacity: 0.8; transparent: true"></a-torus>
+      </a-entity>
+
+      <!-- Holographic Posters on side walls -->
+      <a-entity position="-9.9 2.4 -1.2" rotation="0 90 0">
+        <a-plane width="1.8" height="2.2" material="shader: flat; color: #04091a; opacity: 0.85; transparent: true"></a-plane>
+        <a-box position="0 1.1 0" width="1.8" height="0.015" depth="0.005" material="shader: flat; color: #00f3ff"></a-box>
+        <a-box position="0 -1.1 0" width="1.8" height="0.015" depth="0.005" material="shader: flat; color: #00f3ff"></a-box>
+        <a-text value="NEBULA ACADEMY\n\nAI LAB RULES\n\n1. KREATIF\n2. DISIPLIN\n3. KOLABORASI\n\nBuild the Future!" align="center" width="2" color="#00f3ff" position="0 0 0.01"></a-text>
+      </a-entity>
+      
+      <a-entity position="9.9 2.4 -1.2" rotation="0 -90 0">
+        <a-plane width="1.8" height="2.2" material="shader: flat; color: #04091a; opacity: 0.85; transparent: true"></a-plane>
+        <a-box position="0 1.1 0" width="1.8" height="0.015" depth="0.005" material="shader: flat; color: #bd00ff"></a-box>
+        <a-box position="0 -1.1 0" width="1.8" height="0.015" depth="0.005" material="shader: flat; color: #bd00ff"></a-box>
+        <a-text value="TATA SURYA\n\nGalaksi: Bima Sakti\nPlanet Terdekat: Merkurius\nGaya Orbit: Gravitasi\n\nExplore Space!" align="center" width="2" color="#e8b9ff" position="0 0 0.01"></a-text>
+      </a-entity>
+
+      <!-- ========== HOLOGRAPHIC BLACKBOARD ========== -->
+      <a-entity id="blackboard" position="0 3.2 -7.8" floating-hologram="speed: 1.0; height: 0.05; rotSpeed: 0">
+        <!-- Frame -->
+        <a-box position="0 0 -0.05" width="8.2" height="4.2" depth="0.1"
+               color="#1a1c3a" metalness="0.8" roughness="0.2"></a-box>
+        <!-- Screen -->
+        <a-plane position="0 0 0.01" width="8" height="4"
+                 material="shader: flat; color: #060f26; opacity: 0.9; transparent: true"></a-plane>
+        <!-- Neon border -->
+        <a-box position="0 2 0.02" width="8" height="0.05" depth="0.01"
+               material="shader: flat; color: #00f3ff"></a-box>
+        <a-box position="0 -2 0.02" width="8" height="0.05" depth="0.01"
+               material="shader: flat; color: #00f3ff"></a-box>
+        <a-box position="-4 0 0.02" width="0.05" height="4" depth="0.01"
+               material="shader: flat; color: #00f3ff"></a-box>
+        <a-box position="4 0 0.02" width="0.05" height="4" depth="0.01"
+               material="shader: flat; color: #00f3ff"></a-box>
+
+        <!-- Board Text -->
+        <a-text id="board-title" 
+                value="NEBULA ACADEMY" 
+                align="center" 
+                position="0 1.5 0.03" 
+                color="#00f3ff" 
+                width="7"></a-text>
+        
+        <a-text id="board-text" 
+                value="Dekati Profesor Guru Nova\nuntuk memulai pelajaran kuis interaktif." 
+                align="center" 
+                position="0 0.2 0.03" 
+                color="#f0f4f8" 
+                width="6"
+                wrap-count="40"
+                line-height="60"></a-text>
+      </a-entity>
+
+      <!-- ========== FLOATING TABLET ========== -->
+      <a-entity id="floating-tablet" position="-2.3 1.6 -3.8" rotation="10 30 0" floating-hologram="speed: 2.0; height: 0.06; rotSpeed: 0">
+        <!-- Screen body -->
+        <a-box position="0 0 0" width="1.6" height="1.1" depth="0.02"
+               material="color: #0c112b; opacity: 0.85; transparent: true; roughness: 0.1; metalness: 0.9"></a-box>
+        <!-- Neon border -->
+        <a-box position="0 0.55 0.01" width="1.6" height="0.02" depth="0.01"
+               material="shader: flat; color: #bd00ff"></a-box>
+        <a-box position="0 -0.55 0.01" width="1.6" height="0.02" depth="0.01"
+               material="shader: flat; color: #bd00ff"></a-box>
+        <a-box position="-0.8 0 0.01" width="0.02" height="1.1" depth="0.01"
+               material="shader: flat; color: #bd00ff"></a-box>
+        <a-box position="0.8 0 0.01" width="0.02" height="1.1" depth="0.01"
+               material="shader: flat; color: #bd00ff"></a-box>
+
+        <!-- Tablet text -->
+        <a-text id="tablet-title" value="PROF. NOVA" align="center" position="0 0.4 0.02" color="#bd00ff" width="2.2"></a-text>
+        <a-text id="tablet-text" value="Menunggu interaksi mahasiswa..." align="left" position="-0.7 0.05 0.02" color="#e2eafc" width="1.4" wrap-count="24" line-height="55"></a-text>
+        <a-text id="tablet-input" value="[Menunggu input ketik...]" align="left" position="-0.7 -0.38 0.02" color="#8fa0b5" width="1.3" wrap-count="24"></a-text>
+      </a-entity>
+
+      <!-- ========== ROBOT TEACHER "PROF. NOVA" (UPGRADED VISUAL MODEL) ========== -->
+      <a-entity id="teacher" position="0 1.5 -4.5" interactable-teacher>
+        
+        <!-- Invisible clickable hitbox -->
+        <a-cylinder class="clickable" position="0 0.2 0" radius="0.9" height="2.2" visible="false"></a-cylinder>
+        
+        <!-- Robot visual body with animations -->
+        <a-entity id="teacher-robot" robot-animations>
+          
+          <!-- HOLOGRAPHIC HALO RING (Behind Head) -->
+          <a-torus position="0 0.5 -0.15" rotation="20 0 0" radius="0.45" radius-tubular="0.008"
+                   material="shader: flat; color: #00f3ff; opacity: 0.75; transparent: true"
+                   animation="property: rotation; to: 20 360 0; dur: 8000; loop: true; easing: linear"></a-torus>
+
+          <!-- HEAD -->
+          <a-entity class="robot-head" position="0 0.5 0">
+            <!-- Helmet Outer -->
+            <a-sphere radius="0.32" color="#4a5b8a" metalness="0.95" roughness="0.15"></a-sphere>
+            
+            <!-- Helmet Cyber Plating (Top crest) -->
+            <a-box position="0 0.24 0" width="0.06" height="0.15" depth="0.45" color="#2d3560" metalness="0.9"></a-box>
+            
+            <!-- Visor Frame -->
+            <a-cylinder position="0 0 0.16" rotation="90 0 0" radius="0.22" height="0.1" color="#1e2246" metalness="0.9" roughness="0.1"></a-cylinder>
+            
+            <!-- Visor Glass (Semi-Transparent blue) -->
+            <a-sphere position="0 0.02 0.1" radius="0.28" scale="1 0.7 0.9" color="#00f3ff" opacity="0.35" transparent="true" metalness="0.9" roughness="0.05"></a-sphere>
+            
+            <!-- Internal mechanical brain core (visible through visor) -->
+            <a-sphere position="0 0 0.05" radius="0.12" color="#bd00ff" opacity="0.7" transparent="true"></a-sphere>
+            
+            <!-- Glowing eyes -->
+            <a-box class="robot-eyes" position="0 0 0.26" width="0.24" height="0.04" depth="0.015"
+                   material="shader: flat; color: #00f3ff"></a-box>
+                   
+            <!-- Antenna Array (Twin mechanical ears) -->
+            <a-cylinder position="-0.32 0.15 0" rotation="0 0 45" radius="0.02" height="0.12" color="#4a5b8a" metalness="0.9"></a-cylinder>
+            <a-sphere position="-0.36 0.2 0" radius="0.025" material="shader: flat; color: #bd00ff"></a-sphere>
+            
+            <a-cylinder position="0.32 0.15 0" rotation="0 0 -45" radius="0.02" height="0.12" color="#4a5b8a" metalness="0.9"></a-cylinder>
+            <a-sphere position="0.36 0.2 0" radius="0.025" material="shader: flat; color: #bd00ff"></a-sphere>
+          </a-entity>
+
+          <!-- NECK (Pistons details) -->
+          <a-cylinder position="0 0.22 0" radius="0.07" height="0.12" color="#2d3560" metalness="0.95"></a-cylinder>
+          <a-torus position="0 0.22 0" radius="0.09" radius-tubular="0.012"
+                   material="shader: flat; color: #bd00ff"></a-torus>
+
+          <!-- TORSO -->
+          <a-entity class="robot-torso" position="0 0 0">
+            <!-- Main chassis -->
+            <a-cone radius-bottom="0.29" radius-top="0.22" height="0.54" color="#4a5b8a" metalness="0.95" roughness="0.15" position="0 -0.05 0"></a-cone>
+            
+            <!-- Cyber Shoulder Pads (Pauldrons) -->
+            <a-sphere position="-0.34 0.12 0" radius="0.085" color="#2d3560" metalness="0.95" roughness="0.2"></a-sphere>
+            <a-torus position="-0.34 0.12 0" rotation="0 90 0" radius="0.09" radius-tubular="0.008" material="shader: flat; color: #00f3ff"></a-torus>
+
+            <a-sphere position="0.34 0.12 0" radius="0.085" color="#2d3560" metalness="0.95" roughness="0.2"></a-sphere>
+            <a-torus position="0.34 0.12 0" rotation="0 90 0" radius="0.09" radius-tubular="0.008" material="shader: flat; color: #00f3ff"></a-torus>
+
+            <!-- Chest Core Reactor (Complex glow layer) -->
+            <a-sphere position="0 -0.02 0.18" radius="0.1" scale="1 1 0.3"
+                      material="shader: flat; color: #00f3ff; opacity: 0.9; transparent: true"></a-sphere>
+            <a-torus position="0 -0.02 0.18" rotation="0 90 90" radius="0.11" radius-tubular="0.012"
+                     material="shader: flat; color: #bd00ff"></a-torus>
+            <a-sphere position="0 -0.02 0.195" radius="0.04" scale="1 1 0.3"
+                      material="shader: flat; color: #ffffff"></a-sphere>
+          </a-entity>
+
+          <!-- LEFT HAND (Floating robotic joint & fingers) -->
+          <a-entity class="left-hand" position="-0.45 -0.2 -0.2">
+            <!-- Wrist block -->
+            <a-sphere radius="0.07" color="#4a5b8a" metalness="0.9" roughness="0.2"></a-sphere>
+            <a-cylinder position="0 -0.05 0" radius="0.04" height="0.05" color="#2d3560" metalness="0.9"></a-cylinder>
+            <a-torus position="0 -0.05 0" rotation="90 0 0" radius="0.05" radius-tubular="0.008" material="shader: flat; color: #bd00ff"></a-torus>
+            <!-- 3 Glowing Fingers -->
+            <a-cone position="-0.03 -0.09 0.02" rotation="10 0 -35" radius-bottom="0.01" height="0.06" material="shader: flat; color: #00f3ff"></a-cone>
+            <a-cone position="0.03 -0.09 0.02" rotation="10 0 35" radius-bottom="0.01" height="0.06" material="shader: flat; color: #00f3ff"></a-cone>
+            <a-cone position="0 -0.1 -0.02" rotation="-15 0 0" radius-bottom="0.01" height="0.06" material="shader: flat; color: #00f3ff"></a-cone>
+          </a-entity>
+
+          <!-- RIGHT HAND (Floating robotic joint & fingers) -->
+          <a-entity class="right-hand" position="0.45 -0.2 -0.2">
+            <!-- Wrist block -->
+            <a-sphere radius="0.07" color="#4a5b8a" metalness="0.9" roughness="0.2"></a-sphere>
+            <a-cylinder position="0 -0.05 0" radius="0.04" height="0.05" color="#2d3560" metalness="0.9"></a-cylinder>
+            <a-torus position="0 -0.05 0" rotation="90 0 0" radius="0.05" radius-tubular="0.008" material="shader: flat; color: #bd00ff"></a-torus>
+            <!-- 3 Glowing Fingers -->
+            <a-cone position="-0.03 -0.09 0.02" rotation="10 0 -35" radius-bottom="0.01" height="0.06" material="shader: flat; color: #00f3ff"></a-cone>
+            <a-cone position="0.03 -0.09 0.02" rotation="10 0 35" radius-bottom="0.01" height="0.06" material="shader: flat; color: #00f3ff"></a-cone>
+            <a-cone position="0 -0.1 -0.02" rotation="-15 0 0" radius-bottom="0.01" height="0.06" material="shader: flat; color: #00f3ff"></a-cone>
+          </a-entity>
+
+          <!-- BASE / THRUSTER (Upgraded Flame Vent) -->
+          <a-cylinder position="0 -0.42 0" radius="0.14" height="0.22" color="#2d3560" metalness="0.95"></a-cylinder>
+          <a-cone position="0 -0.62 0" radius-bottom="0.11" radius-top="0.07" height="0.22" color="#4a5b8a" metalness="0.95"></a-cone>
+          <a-torus position="0 -0.66 0" rotation="90 0 0" radius="0.1" radius-tubular="0.01" material="shader: flat; color: #00f3ff"></a-torus>
+          
+          <!-- Double Combustion Thruster Flame -->
+          <a-cone position="0 -0.85 0" radius-bottom="0.01" radius-top="0.09" height="0.32" rotation="180 0 0"
+                  material="shader: flat; color: #00f3ff; opacity: 0.75; transparent: true"
+                  animation="property: scale; to: 1.15 0.7 1.15; dir: alternate; dur: 120; loop: true; easing: easeInOutSine"></a-cone>
+          <a-cone position="0 -0.75 0" radius-bottom="0.005" radius-top="0.05" height="0.2" rotation="180 0 0"
+                  material="shader: flat; color: #ffffff; opacity: 0.95; transparent: true"
+                  animation="property: scale; to: 1.1 0.8 1.1; dir: alternate; dur: 120; loop: true; easing: easeInOutSine"></a-cone>
+                  
+        </a-entity>
+      </a-entity>
+
+      <!-- ========== TEACHER'S DESK ========== -->
+      <a-entity position="0 0.5 -4">
+        <a-box position="0 0.3 0" width="2" height="0.1" depth="0.8" color="#0b0c16" metalness="0.8" roughness="0.3"></a-box>
+        <a-box position="0 0.3 0.405" width="2" height="0.04" depth="0.01"
+               material="shader: flat; color: #39ff14"></a-box>
+        <a-box position="-0.9 -0.15 0" width="0.1" height="0.8" depth="0.6" color="#1a1c3a" metalness="0.9"></a-box>
+        <a-box position="0.9 -0.15 0" width="0.1" height="0.8" depth="0.6" color="#1a1c3a" metalness="0.9"></a-box>
+        <a-cylinder position="0 0.37 0.1" radius="0.12" height="0.04"
+                    material="shader: flat; color: #00f3ff"></a-cylinder>
+      </a-entity>
+
+      <!-- ========== STUDENT DESKS (GRID 3 ROWS X 2 COLUMNS = 6 DESKS) ========== -->
+      
+      <!-- ROW 1 (FRONT) -->
+      <!-- Left Desk 1 -->
+      <a-entity position="-2 0.4 -1.25">
+        <a-box position="0 0.1 0" width="1.2" height="0.06" depth="0.6" color="#0a0a14" metalness="0.8" roughness="0.4"></a-box>
+        <a-box position="-0.55 -0.2 0" width="0.06" height="0.6" depth="0.5" color="#121324"></a-box>
+        <a-box position="0.55 -0.2 0" width="0.06" height="0.6" depth="0.5" color="#121324"></a-box>
+        <a-plane position="0 0.15 0.05" rotation="-30 0 0" width="0.4" height="0.25"
+                 material="shader: flat; color: #00f3ff; opacity: 0.5; transparent: true"></a-plane>
+        <a-box position="0 -0.1 0.6" width="0.5" height="0.04" depth="0.5" color="#1c1d30"></a-box>
+        <a-box position="0 0.15 0.83" width="0.5" height="0.5" depth="0.04" color="#1c1d30"></a-box>
+        <!-- Invisible sit trigger clickable cushion -->
+        <a-box class="clickable" position="0 -0.05 0.6" width="0.52" height="0.15" depth="0.52" visible="false"
+               sit-trigger="sitPos: -2 1.05 -0.65; standPos: -1.2 1.6 -0.65"></a-box>
+      </a-entity>
+
+      <!-- Right Desk 1 -->
+      <a-entity position="2 0.4 -1.25">
+        <a-box position="0 0.1 0" width="1.2" height="0.06" depth="0.6" color="#0a0a14" metalness="0.8" roughness="0.4"></a-box>
+        <a-box position="-0.55 -0.2 0" width="0.06" height="0.6" depth="0.5" color="#121324"></a-box>
+        <a-box position="0.55 -0.2 0" width="0.06" height="0.6" depth="0.5" color="#121324"></a-box>
+        <a-plane position="0 0.15 0.05" rotation="-30 0 0" width="0.4" height="0.25"
+                 material="shader: flat; color: #00f3ff; opacity: 0.5; transparent: true"></a-plane>
+        <a-box position="0 -0.1 0.6" width="0.5" height="0.04" depth="0.5" color="#1c1d30"></a-box>
+        <a-box position="0 0.15 0.83" width="0.5" height="0.5" depth="0.04" color="#1c1d30"></a-box>
+        <a-box class="clickable" position="0 -0.05 0.6" width="0.52" height="0.15" depth="0.52" visible="false"
+               sit-trigger="sitPos: 2 1.05 -0.65; standPos: 1.2 1.6 -0.65"></a-box>
+      </a-entity>
+
+      <!-- ROW 2 (MIDDLE) -->
+      <!-- Left Desk 2 -->
+      <a-entity position="-2 0.4 1.25">
+        <a-box position="0 0.1 0" width="1.2" height="0.06" depth="0.6" color="#0a0a14" metalness="0.8" roughness="0.4"></a-box>
+        <a-box position="-0.55 -0.2 0" width="0.06" height="0.6" depth="0.5" color="#121324"></a-box>
+        <a-box position="0.55 -0.2 0" width="0.06" height="0.6" depth="0.5" color="#121324"></a-box>
+        <a-plane position="0 0.15 0.05" rotation="-30 0 0" width="0.4" height="0.25"
+                 material="shader: flat; color: #00f3ff; opacity: 0.5; transparent: true"></a-plane>
+        <a-box position="0 -0.1 0.6" width="0.5" height="0.04" depth="0.5" color="#1c1d30"></a-box>
+        <a-box position="0 0.15 0.83" width="0.5" height="0.5" depth="0.04" color="#1c1d30"></a-box>
+        <a-box class="clickable" position="0 -0.05 0.6" width="0.52" height="0.15" depth="0.52" visible="false"
+               sit-trigger="sitPos: -2 1.05 1.85; standPos: -1.2 1.6 1.85"></a-box>
+      </a-entity>
+
+      <!-- Right Desk 2 -->
+      <a-entity position="2 0.4 1.25">
+        <a-box position="0 0.1 0" width="1.2" height="0.06" depth="0.6" color="#0a0a14" metalness="0.8" roughness="0.4"></a-box>
+        <a-box position="-0.55 -0.2 0" width="0.06" height="0.6" depth="0.5" color="#121324"></a-box>
+        <a-box position="0.55 -0.2 0" width="0.06" height="0.6" depth="0.5" color="#121324"></a-box>
+        <a-plane position="0 0.15 0.05" rotation="-30 0 0" width="0.4" height="0.25"
+                 material="shader: flat; color: #00f3ff; opacity: 0.5; transparent: true"></a-plane>
+        <a-box position="0 -0.1 0.6" width="0.5" height="0.04" depth="0.5" color="#1c1d30"></a-box>
+        <a-box position="0 0.15 0.83" width="0.5" height="0.5" depth="0.04" color="#1c1d30"></a-box>
+        <a-box class="clickable" position="0 -0.05 0.6" width="0.52" height="0.15" depth="0.52" visible="false"
+               sit-trigger="sitPos: 2 1.05 1.85; standPos: 1.2 1.6 1.85"></a-box>
+      </a-entity>
+
+      <!-- ROW 3 (BACK) -->
+      <!-- Left Desk 3 -->
+      <a-entity position="-2 0.4 3.75">
+        <a-box position="0 0.1 0" width="1.2" height="0.06" depth="0.6" color="#0a0a14" metalness="0.8" roughness="0.4"></a-box>
+        <a-box position="-0.55 -0.2 0" width="0.06" height="0.6" depth="0.5" color="#121324"></a-box>
+        <a-box position="0.55 -0.2 0" width="0.06" height="0.6" depth="0.5" color="#121324"></a-box>
+        <a-plane position="0 0.15 0.05" rotation="-30 0 0" width="0.4" height="0.25"
+                 material="shader: flat; color: #00f3ff; opacity: 0.5; transparent: true"></a-plane>
+        <a-box position="0 -0.1 0.6" width="0.5" height="0.04" depth="0.5" color="#1c1d30"></a-box>
+        <a-box position="0 0.15 0.83" width="0.5" height="0.5" depth="0.04" color="#1c1d30"></a-box>
+        <a-box class="clickable" position="0 -0.05 0.6" width="0.52" height="0.15" depth="0.52" visible="false"
+               sit-trigger="sitPos: -2 1.05 4.35; standPos: -1.2 1.6 4.35"></a-box>
+      </a-entity>
+
+      <!-- Right Desk 3 -->
+      <a-entity position="2 0.4 3.75">
+        <a-box position="0 0.1 0" width="1.2" height="0.06" depth="0.6" color="#0a0a14" metalness="0.8" roughness="0.4"></a-box>
+        <a-box position="-0.55 -0.2 0" width="0.06" height="0.6" depth="0.5" color="#121324"></a-box>
+        <a-box position="0.55 -0.2 0" width="0.06" height="0.6" depth="0.5" color="#121324"></a-box>
+        <a-plane position="0 0.15 0.05" rotation="-30 0 0" width="0.4" height="0.25"
+                 material="shader: flat; color: #00f3ff; opacity: 0.5; transparent: true"></a-plane>
+        <a-box position="0 -0.1 0.6" width="0.5" height="0.04" depth="0.5" color="#1c1d30"></a-box>
+        <a-box position="0 0.15 0.83" width="0.5" height="0.5" depth="0.04" color="#1c1d30"></a-box>
+        <a-box class="clickable" position="0 -0.05 0.6" width="0.52" height="0.15" depth="0.52" visible="false"
+               sit-trigger="sitPos: 2 1.05 4.35; standPos: 1.2 1.6 4.35"></a-box>
+      </a-entity>
+
+      <!-- ========== PLAYER CAMERA RIG (WITH COLLISION & NEW SPAWN) ========== -->
+      <a-entity id="camera" 
+                camera 
+                look-controls="pointerLockEnabled: false" 
+                wasd-controls="acceleration: 45; fly: false;" 
+                room-boundaries
+                position="0 1.6 4.8">
+                
+        <!-- Invisible cursor for raycasting clicks -->
+        <a-entity cursor="fuse: false;" 
+                  position="0 0 -1" 
+                  geometry="primitive: ring; radiusOuter: 0.0015; radiusInner: 0.0007" 
+                  material="shader: flat; color: #fff; opacity: 0.1"
+                  raycaster="objects: .clickable">
+        </a-entity>
+      </a-entity>
+      
+    </a-scene>
+  </div>
+
+  <!-- Main Game Loop JS -->
+  <script src="src/main.js"></script>
+</body>
+</html>
